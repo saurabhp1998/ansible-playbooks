@@ -1,0 +1,42 @@
+---
+- name: Stop and disable mDNS (port 5353) service on RHEL and Ubuntu
+  hosts: all
+  become: yes
+  gather_facts: yes
+
+  tasks:
+    - name: Disable and stop mDNS service on RHEL (avahi-daemon)
+      when: ansible_facts['os_family'] == "RedHat"
+      service:
+        name: avahi-daemon
+        state: stopped
+        enabled: no
+
+    - name: Mask mDNS service on RHEL to prevent restart
+      when: ansible_facts['os_family'] == "RedHat"
+      command: systemctl mask avahi-daemon
+      ignore_errors: yes
+
+    - name: Disable and stop mDNS service on Ubuntu (avahi-daemon)
+      when: ansible_facts['os_family'] == "Debian"
+      service:
+        name: avahi-daemon
+        state: stopped
+        enabled: no
+
+    - name: Mask mDNS service on Ubuntu to prevent restart
+      when: ansible_facts['os_family'] == "Debian"
+      command: systemctl mask avahi-daemon
+      ignore_errors: yes
+
+    - name: Verify mDNS port 5353 is not listening
+      become: yes
+      shell: "ss -tuln | grep ':5353' || echo 'Port 5353 not listening'"
+      register: mdns_port_check
+      changed_when: false
+      failed_when: false
+
+    - name: Display mDNS port status
+      debug:
+        msg: "{{ mdns_port_check.stdout }}"
+
